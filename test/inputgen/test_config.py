@@ -265,5 +265,39 @@ class TestTensorConfigIntegration(unittest.TestCase):
         self.assertTrue(found_empty_tensor, "No empty tensors were generated")
 
 
+class TestTensorConfigDisallowDtypes(unittest.TestCase):
+    """Tests for the disallow_dtypes list of TensorConfig"""
+
+    def test_caller_list_is_neither_modified_nor_shared(self):
+        """Configs built from one list do not change it or each other."""
+        for half_precision_first in (False, True):
+            with self.subTest(half_precision_first=half_precision_first):
+                shared = [torch.int32]
+                if half_precision_first:
+                    half = TensorConfig(disallow_dtypes=shared, half_precision=True)
+                    default = TensorConfig(disallow_dtypes=shared)
+                else:
+                    default = TensorConfig(disallow_dtypes=shared)
+                    half = TensorConfig(disallow_dtypes=shared, half_precision=True)
+
+                self.assertEqual(shared, [torch.int32])
+                for dtype in (torch.int32, torch.float16, torch.bfloat16):
+                    self.assertTrue(default.is_dtype_disallowed(dtype))
+                self.assertTrue(half.is_dtype_disallowed(torch.int32))
+                self.assertFalse(half.is_dtype_disallowed(torch.float16))
+                self.assertFalse(half.is_dtype_disallowed(torch.bfloat16))
+
+    def test_half_precision_policy(self):
+        """Half precision dtypes are disallowed unless half_precision is set."""
+        self.assertEqual(
+            TensorConfig().disallow_dtypes, [torch.float16, torch.bfloat16]
+        )
+        self.assertEqual(TensorConfig(half_precision=True).disallow_dtypes, [])
+        # An explicit exclusion still applies when half precision is allowed
+        config = TensorConfig(disallow_dtypes=[torch.float16], half_precision=True)
+        self.assertTrue(config.is_dtype_disallowed(torch.float16))
+        self.assertFalse(config.is_dtype_disallowed(torch.bfloat16))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -22,7 +22,8 @@ class Condition(str, Enum):
 class TensorConfig:
     def __init__(self, device="cpu", disallow_dtypes=None, **conditions):
         self.device = device
-        self.disallow_dtypes = disallow_dtypes or []
+        # Copy, so that extending the list below does not modify the caller's list
+        self.disallow_dtypes = list(disallow_dtypes or [])
         self.conditions = {condition: False for condition in Condition}
         self.conditions[Condition.ALLOW_ZERODIM] = True  # allow zerodim by default
         for condition, value in conditions.items():
